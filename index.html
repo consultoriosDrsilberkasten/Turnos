@@ -831,7 +831,7 @@ document.addEventListener('click',async e=>{
     case 'dcancel':confirmModal('¿Cancelar este turno? El paciente lo verá como cancelado para reagendar y le avisamos por mail.','Sí, cancelar',()=>act(()=>q(db.rpc('cancelar_turno',{p_turno:appt.id})),'Turno cancelado. Le avisamos al paciente por mail.'));break;
     case 'ddel':confirmModal('¿Eliminar este turno? No se puede deshacer.','Sí, eliminar',()=>act(()=>q(db.from('turnos').delete().eq('id',id).select())));break;
     case 'lmode':loginMode=el.dataset.m;render();break;
-    case 'forgot':openModal('<div class="row between"><h2>Olvidé mi clave</h2><button class="btn ghost sm" data-act="close">Cerrar</button></div><p>Escribile al consultorio con el DNI del paciente y te ayudan a crear una clave nueva.</p>');break;
+    case 'forgot':forgotModal();break;
     case 'mailprev':{
       openModal('<div class="row between"><h2>Así llega el mail</h2><button class="btn ghost sm" data-act="close">Cerrar</button></div><p class="note" style="margin:0">Primer aviso, una semana antes:</p><div class="card" style="display:flex;flex-direction:column;gap:8px"><strong>Recordatorio: turno el jueves 3 a las 15:30</strong><span>Hola, te recordamos que el paciente tiene turno en el consultorio el jueves 3 a las 15:30 hs.</span><span class="note">Si no pueden venir, cancelen el turno así se libera el horario para otros pacientes.</span><div class="row"><span class="btn sm">Confirmo que voy</span><span class="btn sm ghost">No puedo ir, cancelar</span></div></div><p class="note" style="margin:0">Segundo aviso, el día anterior, con los mismos botones.</p><p class="note" style="margin:0">Los botones abren una página del consultorio donde se pide una confirmación más antes de cancelar.</p>');break}
     case 'early':openLaunch(el.dataset.ym);break;
@@ -891,6 +891,43 @@ function render(){
   else if(role==='doctor')renderDoctor();
   else{role=null;renderLogin()}
 }
+/* ----- recuperar la clave ----- */
+function forgotModal(){
+  openModal('<div class="row between"><h2>Olvidé mi clave</h2><button class="btn ghost sm" data-act="close">Cerrar</button></div>'+
+   '<p class="note" style="margin:0">Escribí el DNI y la fecha de nacimiento del paciente. Si coinciden con los datos del consultorio, te mandamos un mail con un enlace para crear una clave nueva. El enlace sirve una vez y dura 1 hora.</p>'+
+   '<form id="rf" novalidate><label for="rdni">DNI del paciente<input id="rdni" inputmode="numeric" maxlength="8" placeholder="Sin puntos"></label>'+birthField('rbd','')+'<p class="err" id="rerr" role="alert"></p><button class="btn" type="submit">Mandarme el enlace</button></form>');
+  const dn=document.getElementById('rdni');dn.addEventListener('input',()=>{dn.value=dn.value.replace(/\D/g,'')});
+  document.getElementById('rf').addEventListener('submit',async e=>{
+    e.preventDefault();
+    const d=dn.value.trim(),b=document.getElementById('rbd').value,er=document.getElementById('rerr'),btn=e.target.querySelector('button[type=submit]');
+    if(!/^\d{7,8}$/.test(d)){er.textContent='El DNI tiene que tener 7 u 8 números.';return}
+    if(!validBirth(b)){er.textContent=BIRTH_MSG;return}
+    btn.disabled=true;er.textContent='';
+    try{
+      await q(db.rpc('pedir_recuperacion',{p_dni:d,p_nacimiento:b}));
+      modal.querySelector('.sheet').innerHTML='<div class="row between"><h2>Revisá tu mail</h2><button class="btn ghost sm" data-act="close">Cerrar</button></div><p>Si los datos coinciden con los del consultorio, en unos minutos te llega un mail con el enlace para crear una clave nueva. Fijate también en la carpeta de spam.</p><p class="note">Si no te llega, escribile al consultorio.</p>';
+    }catch(x){er.textContent=errMsg(x);btn.disabled=false}
+  });
+}
+async function renderClave(token){
+  const head=header('Consultorio Dr. Malena Silberkasten');
+  app.innerHTML=head+'<div class="card hero"><h1>Creá tu clave nueva</h1><form id="cf" novalidate><label for="c1">Clave nueva <span class="hint">(mínimo 6 caracteres)</span><input id="c1" type="password" autocomplete="new-password"></label><label for="c2">Repetí la clave<input id="c2" type="password" autocomplete="new-password"></label><p class="err" id="cerr" role="alert"></p><button class="btn" type="submit">Guardar clave</button></form></div>';
+  document.getElementById('cf').addEventListener('submit',async e=>{
+    e.preventDefault();
+    const a=document.getElementById('c1').value,b=document.getElementById('c2').value,er=document.getElementById('cerr'),btn=e.target.querySelector('button[type=submit]');
+    if(a.length<6){er.textContent='La clave tiene que tener al menos 6 caracteres.';return}
+    if(a!==b){er.textContent='Las dos claves no coinciden.';return}
+    btn.disabled=true;er.textContent='';
+    try{
+      await q(db.rpc('cambiar_clave',{p_token:token,p_clave:a}));
+      app.innerHTML=head+'<div class="card" style="display:flex;flex-direction:column;gap:10px"><strong>Listo, cambiamos tu clave.</strong><span>Ya podés ingresar con tu DNI y la clave nueva.</span></div><button class="btn" data-act="tokhome">Ir a ingresar</button>';
+    }catch(x){
+      const m=String(x&&x.message||'');
+      er.textContent=m.includes('enlace_invalido')?'Este enlace venció o ya se usó. Pedí uno nuevo desde "Me olvidé la clave".':m.includes('clave_corta')?'La clave tiene que tener al menos 6 caracteres.':errMsg(x);
+      btn.disabled=false;
+    }
+  });
+}
 /* ----- página de los botones del mail (confirmar / cancelar) ----- */
 async function renderToken(token,accion){
   const head=header('Consultorio Dr. Malena Silberkasten');
@@ -928,6 +965,8 @@ function startPolling(){
 (async()=>{
   const tk=location.hash.match(/^#\/turno\/([0-9a-fA-F-]{36})(?:\/(confirmar|cancelar))?$/);
   if(tk){renderToken(tk[1],tk[2]||'confirmar');return}
+  const ck=location.hash.match(/^#\/clave\/([0-9a-fA-F-]{36})$/);
+  if(ck){renderClave(ck[1]);return}
   app.innerHTML=header('Consultorio Dr. Malena Silberkasten')+'<div class="card">Cargando…</div>';
   let msg='';
   try{msg=await afterLogin()}catch(e){role=null;me=null;msg=''}
