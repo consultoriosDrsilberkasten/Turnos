@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Turnos – Consultorio Dr. Malena Silberkasten</title>
+<title>Turnos – Consultorio Dra. Malena Silberkasten</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
@@ -140,7 +140,7 @@ textarea{resize:vertical;min-height:90px}
 <script src="supabase.js"></script>
 <script>
 /* ===== Utilidades ===== */
-const OS=['Particular','OSDE','Swiss Medical','Galeno','Medifé','OMINT','PAMI','IOMA','Sancor Salud','Otra'];
+const OS=['Particular','Unión Personal','Accord Salud','Swiss Medical','Galeno','OSDE'];
 const DOW=[['Lunes',1],['Martes',2],['Miércoles',3],['Jueves',4],['Viernes',5],['Sábado',6],['Domingo',0]];
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -162,7 +162,7 @@ const hash=s=>{let h1=0xdeadbeef,h2=0x41c6ce57;for(let i=0;i<s.length;i++){const
 const passHash=(dni,p)=>hash(dni+':'+p);
 const validMail=m=>/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(m);
 const FERIADOS={'2026-12-07':'Día no laborable (puente)','2026-12-08':'Inmaculada Concepción','2026-12-25':'Navidad','2027-01-01':'Año Nuevo','2027-02-08':'Carnaval','2027-02-09':'Carnaval','2027-03-24':'Día de la Memoria','2027-03-26':'Viernes Santo','2027-04-02':'Día de Malvinas','2027-05-01':'Día del Trabajador','2027-05-25':'Revolución de Mayo','2027-07-09':'Día de la Independencia','2027-12-08':'Inmaculada Concepción','2027-12-25':'Navidad'};
-const OS_COLOR={'Particular':'#b7791f','OSDE':'#1e3a8a','Swiss Medical':'#dc2626','Galeno':'#3b82f6','Medifé':'#16a34a','OMINT':'#ea580c','PAMI':'#0891b2','IOMA':'#db2777','Sancor Salud':'#65a30d','Otra':'#64748b'};
+const OS_COLOR={'Particular':'#b7791f','OSDE':'#1e3a8a','Swiss Medical':'#dc2626','Galeno':'#3b82f6','Unión Personal':'#16a34a','Accord Salud':'#7c3aed','Medifé':'#16a34a','OMINT':'#ea580c','PAMI':'#0891b2','IOMA':'#db2777','Sancor Salud':'#65a30d','Otra':'#64748b'};
 const osColor=os=>OS_COLOR[os]||'#64748b';
 const osBadge=os=>'<span class="badge" style="--osc:'+osColor(os)+'">'+esc(os)+'</span>';
 const fichaBtn=(dni,name)=>'<button class="namebtn" data-act="ficha" data-dni="'+esc(dni)+'">'+esc(name)+'</button>';
@@ -179,7 +179,7 @@ const SUPA_URL='https://zcxtdgdervkjwiagwyqb.supabase.co';
 const SUPA_KEY='sb_publishable_rWQ-NjrXzYh3eDCTfuEtWA_2vwdqxGz';
 const MAIL_DOM='@turnos.example.com';
 const db=supabase.createClient(SUPA_URL,SUPA_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
-const emptyState=()=>({settings:{manual:false,remind:true,holidays:true,holidayOpen:[],slotMin:30,early:[],earlyBlocked:{},customHolidays:{},vacations:[],maxWeek:2,week:{
+const emptyState=()=>({settings:{manual:false,remind:true,holidays:true,holidayOpen:[],slotMin:30,monthWeek:{},early:[],earlyBlocked:{},customHolidays:{},vacations:[],maxWeek:2,week:{
   1:{on:true,from:'09:00',to:'13:00'},2:{on:true,from:'15:00',to:'19:00'},3:{on:true,from:'09:00',to:'13:00'},
   4:{on:true,from:'15:00',to:'19:00'},5:{on:true,from:'09:00',to:'13:00'},6:{on:false,from:'09:00',to:'12:00'},0:{on:false,from:'09:00',to:'12:00'}}},
   blockedDates:[],blockedSlots:[],patients:{},appts:[]});
@@ -217,7 +217,7 @@ async function sync(){
   pacs.forEach(r=>{idDni[r.id]=r.dni;pats[r.dni]={id:r.id,dni:r.dni,name:r.nombre,resp:r.responsable||'',birth:r.nacimiento||'',os:r.obra_social,afiliado:r.carnet||'',phone:r.telefono||'',email:r.mail||'',blocked:!!r.bloqueado,waitlist:!!r.lista_espera,pass:!!r.user_id,notes:[]}});
   const tur=await fetchAll(()=>db.from('turnos').select('*').order('fecha').order('hora').order('id'));
   const appts=[];
-  tur.forEach(r=>{const dni=idDni[r.paciente_id];if(!dni)return;appts.push({id:r.id,dni,date:r.fecha,time:hhmm(r.hora),status:r.estado,noshow:!!r.no_vino,late:!!r.cancelado_en_el_dia,conf:!!r.asistencia_confirmada,token:r.token})});
+  tur.forEach(r=>{const dni=idDni[r.paciente_id];if(!dni)return;appts.push({id:r.id,dni,date:r.fecha,time:hhmm(r.hora),status:r.estado,noshow:!!r.no_vino,late:!!r.cancelado_en_el_dia,conf:!!r.asistencia_confirmada,token:r.token,mod:r.modalidad||'presencial'})});
   if(isDoc){
     const obs=await fetchAll(()=>db.from('observaciones').select('*').order('creado',{ascending:false}).order('id'));
     obs.forEach(o=>{const dni=idDni[o.paciente_id];if(!dni)return;const d=new Date(o.creado);pats[dni].notes.push({id:o.id,at:ymd(d),time:pad(d.getHours())+':'+pad(d.getMinutes()),text:o.texto})});
@@ -263,11 +263,13 @@ const nextClosedYM=()=>futureMonths().find(ym=>!isOpenMonth(ym))||null;
 const vacOf=ds=>(S.settings.vacations||[]).find(v=>ds>=v.from&&ds<=v.to);
 const isDayBlocked=ds=>S.blockedDates.includes(ds)||isHoliday(ds)||!!vacOf(ds);
 const isOpenMonth=ym=>ym===curYM()||S.settings.early.includes(ym);
+const monthCfg=ym=>(S.settings.monthWeek||{})[ym]||null;
 function dayTimes(ds){
-  const w=S.settings.week[parse(ds).getDay()];
+  const mc=monthCfg(ds.slice(0,7));
+  const w=(mc?mc.week:S.settings.week)[parse(ds).getDay()],dur=(mc&&mc.slotMin)||S.settings.slotMin;
   if(!w||!w.on)return [];
   const out=[];let t=toMin(w.from);const end=toMin(w.to);
-  while(t+S.settings.slotMin<=end){out.push(fromMin(t));t+=S.settings.slotMin}
+  while(t+dur<=end){out.push(fromMin(t));t+=dur}
   return out;
 }
 const activeAppt=(ds,t)=>S.appts.find(a=>a.date===ds&&a.time===t&&a.status!=='cancelado')||(BUSY.has(ds+'T'+t)?{id:'busy',date:ds,time:t,status:'confirmado',dni:''}:null);
@@ -305,8 +307,8 @@ function header(sub,right){
 let loginMode='in';
 function renderLogin(){
   const up=loginMode==='up';
-  app.innerHTML=header('Consultorio Dr. Malena Silberkasten')+
-  '<div class="card hero"><h1>'+(up?'Creá tu cuenta (se hace una sola vez)':'Sacá o gestioná tu turno sin escribir por WhatsApp')+'</h1><p>'+(up?'Con estos datos la doctora te reconoce y te mandamos un mail para recordarte cada turno. Todos los datos son obligatorios (el carnet no hace falta si es Particular).':'Ingresá con el DNI del paciente y tu clave.')+'</p>'+
+  app.innerHTML=header('Consultorio Dra. Malena Silberkasten')+
+  '<div class="card hero"><h1>'+(up?'Creá tu cuenta (se hace una sola vez)':'Sacá o gestioná tu turno')+'</h1><p>'+(up?'Con estos datos la doctora te reconoce y te mandamos un mail para recordarte cada turno. Todos los datos son obligatorios (el carnet no hace falta si es Particular).':'Ingresá con el DNI del paciente y tu clave.')+'</p>'+
   '<div class="tabs" role="tablist"><button class="tab" role="tab" data-act="lmode" data-m="in" aria-selected="'+(!up)+'">Ya tengo cuenta</button><button class="tab" role="tab" data-act="lmode" data-m="up" aria-selected="'+up+'">Primera vez</button></div>'+
   '<form id="login" novalidate>'+
   '<label for="dni">DNI del paciente<input id="dni" inputmode="numeric" autocomplete="username" maxlength="8" placeholder="Sin puntos"></label>'+
@@ -398,7 +400,7 @@ function cancelPatient(appt,viaResched){
   confirmModal(qq,late&&viaResched?'Sí, seguir':'Sí, cancelar',()=>{act(()=>q(db.rpc('cancelar_turno',{p_turno:appt.id})),late?'Turno cancelado. Enviá tu credencial al consultorio.':'Turno cancelado. Te queda pendiente para agendar más adelante.')});
 }
 function apptCard(a,mode){
-  const when='<div class="when"><strong>'+esc(fmtDay(a.date))+'</strong><span>'+(a.time?esc(a.time)+' hs':'Sin horario')+'</span><br><span class="pill '+a.status+'">'+
+  const when='<div class="when"><strong>'+esc(fmtDay(a.date))+'</strong><span>'+(a.time?esc(a.time)+' hs':'Sin horario')+'</span> <span class="note">'+(a.mod==='virtual'?'💻 Virtual':'📍 Presencial')+'</span><br><span class="pill '+a.status+'">'+
     (a.status==='confirmado'?'Confirmado':a.status==='pendiente'?'Pendiente de confirmación':'Cancelado, pendiente de agendar')+'</span>'+(a.conf&&a.status!=='cancelado'?' <span class="note">✔ Confirmaste tu asistencia</span>':'')+'</div>';
   let acts='';const bl=isBlocked(a.dni);
   if(a.status==='cancelado')acts=(bl?'<button class="btn sm" disabled title="Esperá que la doctora te habilite">Agendar de nuevo</button>':'<button class="btn sm" data-act="resched" data-id="'+a.id+'">Agendar de nuevo</button>')+'<button class="btn sm ghost" data-act="del" data-id="'+a.id+'">Quitar</button>';
@@ -485,6 +487,30 @@ function renderLaunch(){
    '<div class="times">'+days.map(ds=>{const c=fmtChip(ds),h=isHoliday(ds),op=h&&L.hopen.includes(ds);return '<button class="chip" data-act="ltoggle" data-d="'+ds+'" aria-pressed="'+((h&&!op)||L.sel.includes(ds))+'"'+(h?' title="Feriado: '+esc(holName(ds))+'"':'')+'>'+c.w+'<small>'+esc(c.n)+(h?(op?' · atiende':' · feriado'):'')+'</small></button>'}).join('')+'</div>'+
    '<p class="note" style="margin:0">'+(L.sel.length?L.sel.length+' día'+(L.sel.length===1?'':'s')+' bloqueado'+(L.sel.length===1?'':'s')+' por vos':'Ningún día bloqueado por vos')+'</p>'+
    '<div class="row">'+(isOpen?'<button class="btn" data-act="lsave">Guardar bloqueos</button>':'<button class="btn" data-act="lsave">Guardar sin abrir el mes</button><button class="btn sun" data-act="lgo">Habilitar '+esc(monthName(L.ym))+' ahora</button>')+'</div><button class="btn ghost" data-act="close">Cancelar</button>');
+}
+/* ----- horario propio de un mes (distinto del horario semanal general) ----- */
+let MH=null;
+function openMonthHor(ym){
+  const mc=monthCfg(ym);
+  MH={ym,own:!!mc,slotMin:(mc&&mc.slotMin)||S.settings.slotMin,week:JSON.parse(JSON.stringify(mc?mc.week:S.settings.week))};
+  renderMonthHor();
+}
+function renderMonthHor(){
+  const w=MH.week;
+  openModal('<div class="row between"><h2>Horario de '+esc(monthName(MH.ym))+'</h2><button class="btn ghost sm" data-act="close">Cerrar</button></div>'+
+   '<p class="note" style="margin:0">Este horario vale solo para '+esc(monthName(MH.ym))+'. Los demás meses siguen con el horario semanal general. Los turnos que ya estén agendados no se mueven.</p>'+
+   '<div style="display:flex;flex-direction:column;gap:12px">'+DOW.map(([n,k])=>'<div class="week"><input type="checkbox" id="mw'+k+'" data-chg="m-on" data-k="'+k+'"'+(w[k].on?' checked':'')+' aria-label="'+n+' atiende"><label for="mw'+k+'" style="font-weight:600">'+n+'</label><span></span><span class="row"><input type="time" data-chg="m-from" data-k="'+k+'" value="'+w[k].from+'" aria-label="'+n+' desde"> <input type="time" data-chg="m-to" data-k="'+k+'" value="'+w[k].to+'" aria-label="'+n+' hasta"></span></div>').join('')+'</div>'+
+   '<label for="mslot" style="max-width:240px">Duración de cada turno<select id="mslot" data-chg="m-slot">'+[15,20,30,45,60].map(m=>'<option value="'+m+'"'+(MH.slotMin===m?' selected':'')+'>'+m+' minutos</option>').join('')+'</select></label>'+
+   '<div class="row"><button class="btn" data-act="mhorsave">Guardar horario de '+esc(monthName(MH.ym))+'</button>'+(MH.own?'<button class="btn ghost" data-act="mhorreset">Volver al horario general</button>':'')+'</div><button class="btn ghost" data-act="close">Cancelar</button>');
+}
+function mhorSave(){
+  const ym=MH.ym;S.settings.monthWeek=S.settings.monthWeek||{};
+  S.settings.monthWeek[ym]={week:MH.week,slotMin:MH.slotMin};
+  MH=null;closeModal();act(saveCfg,'Horario de '+monthName(ym)+' guardado.');
+}
+function mhorReset(){
+  const ym=MH.ym;if(S.settings.monthWeek)delete S.settings.monthWeek[ym];
+  MH=null;closeModal();act(saveCfg,'Vuelve el horario general en '+monthName(ym)+'.');
 }
 function openLaunch(ym){ym=ym||nextClosedYM()||nextYM();L={ym,hopen:[],sel:monthDays(ym).filter(ds=>S.blockedDates.includes(ds)&&!isHoliday(ds))};renderLaunch()}
 function applySel(){
@@ -640,6 +666,7 @@ function slotRow(s){
     const p=S.patients[s.appt.dni]||{name:'Paciente',os:'—',dni:s.appt.dni};
     who='<div class="who" data-act="ficha" data-dni="'+esc(s.appt.dni)+'" role="button" tabindex="0" aria-label="Abrir ficha de '+esc(p.name)+'"><strong>'+esc(p.name)+'</strong> '+osBadge(p.os)+' <span class="note">DNI '+esc(p.dni)+'</span>'+(p.phone?' <span class="note">Tel. '+esc(p.phone)+'</span>':'')+(s.appt.status==='pendiente'?' <span class="pill pendiente">Pendiente</span>':'')+(s.appt.conf?' <span class="pill confirmado">✔ Confirmó asistencia</span>':'')+'</div>';
     acts=(s.appt.status==='pendiente'?'<button class="btn sm" data-act="confirm" data-id="'+s.appt.id+'">Confirmar</button>':'')+
+      '<button class="btn sm ghost" data-act="modal" data-id="'+s.appt.id+'" title="Cambiar entre presencial y virtual">'+(s.appt.mod==='virtual'?'💻 Virtual':'📍 Presencial')+'</button>'+
       '<button class="ico" data-act="dmove" data-id="'+s.appt.id+'" title="Mover" aria-label="Mover turno">🔁</button>'+
       '<button class="ico" data-act="dcancel" data-id="'+s.appt.id+'" title="Cancelar" aria-label="Cancelar turno">❌</button>'+
       '<button class="ico" data-act="ddel" data-id="'+s.appt.id+'" title="Eliminar" aria-label="Eliminar turno">🗑️</button>';
@@ -670,8 +697,10 @@ function docPac(){
 }
 function docHor(){
   const w=S.settings.week;
-  const months=futureMonths().map(ym=>{const early=S.settings.early.includes(ym),nb=S.blockedDates.filter(ds=>ds.slice(0,7)===ym).length;
-    return '<li class="row between" style="padding:10px 0;border-bottom:1px solid var(--line)"><div><strong>'+esc(monthName(ym))+'</strong><br><span class="note">'+(early?'Abierto antes de tiempo':'Se abre solo el 1')+(nb?' · '+nb+' día'+(nb===1?'':'s')+' bloqueado'+(nb===1?'':'s'):'')+'</span></div><div class="row">'+(early?'<button class="btn sm ghost" data-act="early" data-ym="'+ym+'">Bloquear días</button><button class="btn sm ghost" data-act="unearly" data-ym="'+ym+'">Volver atrás</button>':'<button class="btn sm sun" data-act="early" data-ym="'+ym+'">Preparar</button>')+'</div></li>'}).join('');
+  const months=[curYM()].concat(futureMonths()).map(ym=>{const cur=ym===curYM(),early=S.settings.early.includes(ym),nb=S.blockedDates.filter(ds=>ds.slice(0,7)===ym).length,own=!!monthCfg(ym);
+    const hbtn='<button class="btn sm ghost" data-act="mhor" data-ym="'+ym+'">Horario'+(own?' ✎':'')+'</button>';
+    if(cur)return '<li class="row between" style="padding:10px 0;border-bottom:1px solid var(--line)"><div><strong>'+esc(monthName(ym))+'</strong><br><span class="note">Mes actual'+(own?' · horario propio':'')+(nb?' · '+nb+' día'+(nb===1?'':'s')+' bloqueado'+(nb===1?'':'s'):'')+'</span></div><div class="row">'+hbtn+'<button class="btn sm ghost" data-act="early" data-ym="'+ym+'">Bloquear días</button></div></li>';
+    return '<li class="row between" style="padding:10px 0;border-bottom:1px solid var(--line)"><div><strong>'+esc(monthName(ym))+'</strong><br><span class="note">'+(early?'Abierto antes de tiempo':'Se abre solo el 1')+(own?' · horario propio':'')+(nb?' · '+nb+' día'+(nb===1?'':'s')+' bloqueado'+(nb===1?'':'s'):'')+'</span></div><div class="row">'+hbtn+(early?'<button class="btn sm ghost" data-act="early" data-ym="'+ym+'">Bloquear días</button><button class="btn sm ghost" data-act="unearly" data-ym="'+ym+'">Volver atrás</button>':'<button class="btn sm sun" data-act="early" data-ym="'+ym+'">Preparar</button>')+'</div></li>'}).join('');
   const vacList=(S.settings.vacations||[]).slice().sort((a,b)=>a.from.localeCompare(b.from)).map(v=>{const n=S.appts.filter(a=>a.status!=='cancelado'&&a.date>=v.from&&a.date<=v.to).length;
     return '<li class="card row between"><div><strong>'+esc(fmtFull(v.from))+(v.to!==v.from?' al '+esc(fmtFull(v.to)):'')+'</strong>'+(v.name?'<br><span class="note">'+esc(v.name)+'</span>':'')+(n?'<br><span class="note" style="color:var(--bad)">Hay '+n+' turno'+(n===1?'':'s')+' agendado'+(n===1?'':'s')+' en esas fechas</span>':'')+'</div><button class="btn sm ghost" data-act="vacdel" data-id="'+v.id+'">Quitar</button></li>'}).join('');
   const vacList2=vacList?'<ul class="list">'+vacList+'</ul>':'';
@@ -835,6 +864,9 @@ document.addEventListener('click',async e=>{
     case 'mailprev':{
       openModal('<div class="row between"><h2>Así llega el mail</h2><button class="btn ghost sm" data-act="close">Cerrar</button></div><p class="note" style="margin:0">Primer aviso, una semana antes:</p><div class="card" style="display:flex;flex-direction:column;gap:8px"><strong>Recordatorio: turno el jueves 3 a las 15:30</strong><span>Hola, te recordamos que el paciente tiene turno en el consultorio el jueves 3 a las 15:30 hs.</span><span class="note">Si no pueden venir, cancelen el turno así se libera el horario para otros pacientes.</span><div class="row"><span class="btn sm">Confirmo que voy</span><span class="btn sm ghost">No puedo ir, cancelar</span></div></div><p class="note" style="margin:0">Segundo aviso, el día anterior, con los mismos botones.</p><p class="note" style="margin:0">Los botones abren una página del consultorio donde se pide una confirmación más antes de cancelar.</p>');break}
     case 'early':openLaunch(el.dataset.ym);break;
+    case 'mhor':openMonthHor(el.dataset.ym);break;
+    case 'mhorsave':mhorSave();break;
+    case 'mhorreset':mhorReset();break;
     case 'lsave':doSave();break;
     case 'chadd':{const ds=(document.getElementById('chd')||{}).value,nm=((document.getElementById('chn')||{}).value||'').trim(),er=document.getElementById('cherr');
       if(!ds||!nm){if(er)er.textContent='Elegí la fecha y escribí un nombre.';break}
@@ -855,6 +887,7 @@ document.addEventListener('click',async e=>{
     case 'notedel':confirmModal('¿Eliminar esta observación? No se puede deshacer.','Sí, eliminar',()=>act(()=>q(db.from('observaciones').delete().eq('id',id).select())).then(()=>{if(F)renderFicha()}));break;
     case 'exp':openExport(el.dataset.k);break;
     case 'hrange':{const m=+el.dataset.m,dd=new Date();H={from:ymd(new Date(dd.getFullYear(),dd.getMonth()-m,dd.getDate())),to:today()};render();break}
+    case 'modal':{if(appt)act(()=>q(db.from('turnos').update({modalidad:appt.mod==='virtual'?'presencial':'virtual'}).eq('id',id).select()),appt.mod==='virtual'?'Turno presencial.':'Turno virtual.');break}
     case 'noshow':{if(appt)act(()=>q(db.from('turnos').update({no_vino:!appt.noshow}).eq('id',id).select()));break}
     case 'expdl':expDownload();break;
     case 'expcopy':expCopy();break;
@@ -868,6 +901,15 @@ document.addEventListener('click',async e=>{
 document.addEventListener('change',e=>{
   const el=e.target.closest('[data-chg]');if(!el)return;
   const k=el.dataset.k,w=S.settings.week;
+  if(el.dataset.chg.startsWith('m-')){
+    if(!MH)return;
+    const mw=MH.week;
+    if(el.dataset.chg==='m-on')mw[k].on=el.checked;
+    else if(el.dataset.chg==='m-from')mw[k].from=el.value||mw[k].from;
+    else if(el.dataset.chg==='m-to')mw[k].to=el.value||mw[k].to;
+    else if(el.dataset.chg==='m-slot')MH.slotMin=+el.value;
+    return;
+  }
   switch(el.dataset.chg){
     case 'filter':filter=el.value;render();return;
     case 'hfrom':histInit();if(el.value)H.from=el.value;render();return;
@@ -910,7 +952,7 @@ function forgotModal(){
   });
 }
 async function renderClave(token){
-  const head=header('Consultorio Dr. Malena Silberkasten');
+  const head=header('Consultorio Dra. Malena Silberkasten');
   app.innerHTML=head+'<div class="card hero"><h1>Creá tu clave nueva</h1><form id="cf" novalidate><label for="c1">Clave nueva <span class="hint">(mínimo 6 caracteres)</span><input id="c1" type="password" autocomplete="new-password"></label><label for="c2">Repetí la clave<input id="c2" type="password" autocomplete="new-password"></label><p class="err" id="cerr" role="alert"></p><button class="btn" type="submit">Guardar clave</button></form></div>';
   document.getElementById('cf').addEventListener('submit',async e=>{
     e.preventDefault();
@@ -930,7 +972,7 @@ async function renderClave(token){
 }
 /* ----- página de los botones del mail (confirmar / cancelar) ----- */
 async function renderToken(token,accion){
-  const head=header('Consultorio Dr. Malena Silberkasten');
+  const head=header('Consultorio Dra. Malena Silberkasten');
   app.innerHTML=head+'<div class="card">Cargando…</div>';
   let t=null;
   try{const r=await q(db.rpc('ver_turno_por_token',{p_token:token}));t=r&&r[0]}catch(e){app.innerHTML=head+'<div class="card empty">No pudimos cargar el turno. Revisá tu conexión y probá de nuevo.</div>';return}
@@ -946,7 +988,7 @@ async function renderToken(token,accion){
     '<div class="row">'+(canc?'<button class="btn danger" data-act="tokok" data-k="cancelar" data-tok="'+esc(token)+'">Sí, cancelar el turno</button>':'<button class="btn" data-act="tokok" data-k="confirmar" data-tok="'+esc(token)+'">Sí, confirmo que vamos</button>')+'<button class="btn ghost" data-act="tokhome">No, volver</button></div></div>';
 }
 async function tokenAnswer(token,k){
-  const head=header('Consultorio Dr. Malena Silberkasten');
+  const head=header('Consultorio Dra. Malena Silberkasten');
   try{
     const r=await q(db.rpc('responder_por_token',{p_token:token,p_accion:k}));
     app.innerHTML=head+'<div class="card" style="display:flex;flex-direction:column;gap:10px"><strong>'+(r==='cancelado'?'Turno cancelado. El horario quedó libre.':'¡Gracias! Confirmaste tu asistencia.')+'</strong>'+(r==='cancelado'?'<span class="note">Si querés otro horario, entrá a la página con tu DNI y tu clave.</span>':'')+'</div><button class="btn ghost" data-act="tokhome">Ir a la página de turnos</button>';
@@ -967,7 +1009,7 @@ function startPolling(){
   if(tk){renderToken(tk[1],tk[2]||'confirmar');return}
   const ck=location.hash.match(/^#\/clave\/([0-9a-fA-F-]{36})$/);
   if(ck){renderClave(ck[1]);return}
-  app.innerHTML=header('Consultorio Dr. Malena Silberkasten')+'<div class="card">Cargando…</div>';
+  app.innerHTML=header('Consultorio Dra. Malena Silberkasten')+'<div class="card">Cargando…</div>';
   let msg='';
   try{msg=await afterLogin()}catch(e){role=null;me=null;msg=''}
   render();
